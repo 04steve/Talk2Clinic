@@ -145,6 +145,13 @@ the same domain, so no CORS or service bindings are needed.
 2. In **Project → Settings → Environment Variables**, add `ANTHROPIC_API_KEY`.
 3. Deploy.
 
+**Alternative: two separate Vercel projects** (the current live demo):
+
+| Project | Root Directory | Notes |
+|---|---|---|
+| Backend | `backend` | Entry: `backend/index.py`. Add `ANTHROPIC_API_KEY` here. |
+| Frontend | `frontend` | `frontend/vercel.json` forwards `/api/*` to the backend's URL, so the browser stays on one domain (no CORS). If the backend URL changes, update it there. |
+
 What's different online (by design, not bugs):
 
 | | Local | Vercel |
