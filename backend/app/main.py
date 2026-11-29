@@ -20,6 +20,7 @@ from .db import AUDIO_DIR, Base, SessionLocal, engine, get_db  # noqa: E402
 from .models import (  # noqa: E402
     Appointment, AuditLog, Consultation, FollowUp, Investigation, NoteVersion, Patient, Referral,
 )
+from .ratelimit import client_key, limit_audio, limit_draft, write_limiter  # noqa: E402
 from .safety import rule_alerts  # noqa: E402
 from .seed import SAMPLES, seed  # noqa: E402
 from .workflow import REF_OUTSTANDING, appointment_out, followup_out, referral_out, router as workflow_router  # noqa: E402
@@ -36,6 +37,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(workflow_router)
+
+
+@app.middleware("http")
+async def limit_writes(request, call_next):
+    """Overall cap on state-changing requests per client (see ratelimit.py for limitations)."""
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path.startswith("/api/"):
+        retry = write_limiter.check(client_key(request))
+        if retry:
+            from fastapi.responses import JSONResponse
+
+            return JSONResponse(
+                {"detail": f"Too many requests. Please wait {retry} seconds and try again."},
+                status_code=429, headers={"Retry-After": str(retry)},
+            )
+    return await call_next(request)
 
 
 @app.on_event("startup")
@@ -285,7 +301,7 @@ def read_consultation(cid: int, db: Session = Depends(get_db)):
     return consultation_out(get_consultation(db, cid), full=True)
 
 
-@app.post("/api/consultations/{cid}/audio")
+@app.post("/api/consultations/{cid}/audio", dependencies=[Depends(limit_audio)])
 async def upload_audio(cid: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
     c = get_consultation(db, cid)
     if c.status in ("approved", "rejected"):
@@ -345,7 +361,7 @@ def save_transcript(cid: int, body: TranscriptIn, db: Session = Depends(get_db))
     return consultation_out(c, full=True)
 
 
-@app.post("/api/consultations/{cid}/draft")
+@app.post("/api/consultations/{cid}/draft", dependencies=[Depends(limit_draft)])
 def draft_note(cid: int, body: ActorIn, db: Session = Depends(get_db)):
     c = get_consultation(db, cid)
     if c.status in ("approved", "rejected"):

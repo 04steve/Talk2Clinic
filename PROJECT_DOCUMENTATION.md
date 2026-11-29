@@ -117,6 +117,47 @@ Red-flag matching ignores **questions** ("Any chest pain?") and **negations** ("
 - **Follow-up queue.** One list combining follow-up actions, unconfirmed bookings, outstanding referrals,
   delayed tests and results awaiting review. Overdue items come first.
 
+### 2.5 Trust boundaries: enforced in code vs. requested in the prompt
+
+A prompt is a request to the model, not a guarantee. This table separates what the **server enforces**
+(holds even if Claude misbehaves) from what we only **ask Claude to do**, and from what **isn't protected yet**.
+
+**Enforced in code (server-side)**
+
+| Guarantee | Where |
+|---|---|
+| A consultation can't start without confirmed consent | `main.py` `create_consultation` |
+| Every AI item's quote is checked against the transcript; ✗ items block approval until edited, confirmed or deleted | `ai.py` `verify_quote`, `main.py` `approve` |
+| Only a draft awaiting review can be edited or approved; approved notes are closed | `main.py` status checks |
+| The original transcript is never overwritten; corrections are stored separately | `main.py` `save_transcript` |
+| Note versions are append-only (new row per draft, edit and approval) | `models.py` `NoteVersion` |
+| Claude never receives the stored patient record, only the transcript | `ai.py` `generate_draft` |
+| Allergy, red-flag and missing-vitals prompts are deterministic rules, not AI | `safety.py` |
+| No double booking; only valid slots; cancelling or rejecting needs a reason | `workflow.py` `check_slot`, `set_appointment_status` |
+| Reaching someone never closes a referral; closing needs a reason | `workflow.py` `add_attempt`, `update_referral` |
+| A test result must be entered before "result available" | `main.py` `update_investigation` |
+| Rate limits on AI drafts (10/min), audio uploads (6/min) and all writes (120/min) per client | `ratelimit.py` |
+| The API key is read only by the backend and never sent to the browser | `ai.py`, `.env` |
+
+**Requested in the prompt only (not guaranteed)**
+
+| Behaviour | Why it matters / mitigation |
+|---|---|
+| The `text` of an item faithfully reflects its quote | ⚠️ **Verification proves the quote exists, not that the summary matches it.** "Denies chest pain" could be written as "Chest pain". Mitigation: the quote is shown under every line, and the clinician reviews before approval. |
+| Speaker attribution (patient vs clinician) is correct | Shown as a badge; the clinician can see the quoted line's speaker in the transcript. |
+| No inferred diagnosis in Assessment | Assessment items still need a verifiable quote of the clinician's words. |
+| Missing information and contradictions lists are complete | Helpful hints only, never treated as exhaustive. |
+| `safety_prompts` from Claude | Shown alongside the rule-based prompts; the rule-based ones don't depend on Claude. |
+
+**Not protected yet (known gaps)**
+
+| Gap | Consequence | Fix before real use |
+|---|---|---|
+| No authentication or roles | Anyone with network access can approve notes under any name; "Signed in as" is self-declared | Login + role-based access (doctor, nurse, reception, lab, outreach, admin) |
+| Rate limits are in memory and per client address | They reset on restart, and everyone behind one proxy shares a budget. They cap cost and load; they don't stop abuse | Per-user limits after login; a gateway-level limiter in production |
+| CORS allowlist | Only stops other websites' browser scripts; it isn't access control | Authentication |
+| No encryption at rest | The SQLite file and audio recordings are readable by anyone with disk access | Encrypted storage, backups and retention policy |
+
 ---
 
 ## 3. How Claude is used
@@ -251,6 +292,7 @@ Interactive API docs are available at http://localhost:8000/docs while the backe
 | `tests/test_workflow.py::test_booking_no_double_booking` | Double booking refused; times off the slot grid refused; Kiswahili confirmation message; cancelling needs a reason |
 | `tests/test_workflow.py::test_referral_lifecycle` | Reaching someone doesn't close the referral; closing needs a reason; booking and attendance update the referral; registering as a patient works |
 | `tests/test_workflow.py::test_followups_and_worklist` | Overdue follow-ups come first; work queue combines all sources; completing a follow-up records who did it |
+| `tests/test_ratelimit.py` | Sliding-window limiter counts each client separately; the third AI draft within the limit window gets 429; write cap returns 429 with `Retry-After` while reads stay allowed |
 
 All automated tests stub Claude, so they run without an API key: `cd backend; .\.venv314\Scripts\python -m pytest -q`.
 

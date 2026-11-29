@@ -59,6 +59,11 @@ Claude (`claude-opus-5-5`) does **one job**: it turns a consultation transcript 
   can't appear in today's note as if it had been discussed.
 - **Refusals and errors are handled.** If Claude declines or errors, the clinician gets a clear message and can
   write the note by hand. Nothing is filled in automatically.
+- **Cost and load are capped.** AI drafts are rate-limited (10/min per client by default), as are audio uploads
+  and all writes.
+
+What the server enforces versus what the prompt only requests, including the gaps, is set out in
+[Trust boundaries](PROJECT_DOCUMENTATION.md#25-trust-boundaries-enforced-in-code-vs-requested-in-the-prompt).
 
 ## Project status
 

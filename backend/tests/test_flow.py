@@ -37,6 +37,10 @@ def client(monkeypatch):
             s.close()
 
     main.app.dependency_overrides[dbmod.get_db] = override
+    from app import ratelimit
+
+    for lim in (ratelimit.draft_limiter, ratelimit.audio_limiter, ratelimit.write_limiter):
+        lim.reset()
     yield TestClient(main.app)
     main.app.dependency_overrides.clear()
 
