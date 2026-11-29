@@ -152,7 +152,7 @@ What's different online (by design, not bugs):
 | Speech-to-text | ✅ Offline Whisper | ❌ Not available (too large for serverless). Use "Type / paste transcript" |
 | Database | SQLite file, persists | SQLite in `/tmp`: **resets** when the function restarts, and isn't shared between instances. Fine for a demo with fictional data, not for real use |
 | Audio upload size | 50 MB | Vercel caps request bodies at 4.5 MB (and transcription is off anyway) |
-| Access | Your machine only | **Public URL with no login.** Anyone with the link can use the app and spend your Claude credits. Turn on Vercel Deployment Protection or keep the URL private |
+| Access | Your machine only | **Public URL with no login.** Rate limits cap spending (10 AI drafts/min, 120 writes/min), but they're kept in memory per function instance, so they reset on restart and aren't a hard budget. Anyone with the link can still use the app: turn on Vercel Deployment Protection or keep the URL private, and set a spend limit in the Claude Console |
 
 ## Safety and privacy
 
