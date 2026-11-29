@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0
+pydantic>=2
+anthropic>=2.14
+python-multipart
+python-dotenv
+# Local offline speech-to-text (English + Kiswahili). Needs Python <= 3.14.
+# av is pinned: PyAV 17+ breaks faster-whisper 1.2.x (removed 'metadata_errors' argument).
+faster-whisper; python_version < "3.15"
+av<17; python_version < "3.15"
