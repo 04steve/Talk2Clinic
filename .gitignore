@@ -32,3 +32,6 @@ frontend/dist/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Vercel CLI local state
+.vercel/

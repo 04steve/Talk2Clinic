@@ -99,7 +99,7 @@ cd talk2clinic
 # Backend
 cd backend
 py -3.14 -m venv .venv314
-.\.venv314\Scripts\pip install -r requirements.txt
+.\.venv314\Scripts\pip install -r requirements-local.txt
 Copy-Item .env.example .env
 notepad .env            # paste your key after ANTHROPIC_API_KEY=  and save
 cd ..
@@ -120,7 +120,7 @@ model (~480 MB) once; after that it works without internet, except for Claude dr
 <summary>macOS / Linux</summary>
 
 ```bash
-cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && cp .env.example .env
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements-local.txt && cp .env.example .env
 .venv/bin/python -m uvicorn app.main:app --port 8000      # terminal 1
 cd frontend && npm install && npm run dev                 # terminal 2
 ```
@@ -129,6 +129,25 @@ cd frontend && npm install && npm run dev                 # terminal 2
 **Run the tests:** `cd backend; .\.venv314\Scripts\python -m pytest -q`
 
 **Reset the demo data:** stop the backend, delete `backend/data/talk2clinic.db`, start again.
+
+## Deploying to Vercel (online demo)
+
+`vercel.json` deploys the app as one Vercel project with two [services](https://vercel.com/docs/services):
+`frontend` (Vite, public at `/`) and `backend` (FastAPI, public at `/api/*`). The browser calls `/api/...` on
+the same domain, so no CORS or service bindings are needed.
+
+1. Import the GitHub repo at [vercel.com/new](https://vercel.com/new). Vercel reads `vercel.json`.
+2. In **Project → Settings → Environment Variables**, add `ANTHROPIC_API_KEY`.
+3. Deploy.
+
+What's different online (by design, not bugs):
+
+| | Local | Vercel |
+|---|---|---|
+| Speech-to-text | ✅ Offline Whisper | ❌ Not available (too large for serverless). Use "Type / paste transcript" |
+| Database | SQLite file, persists | SQLite in `/tmp`: **resets** when the function restarts, and isn't shared between instances. Fine for a demo with fictional data, not for real use |
+| Audio upload size | 50 MB | Vercel caps request bodies at 4.5 MB (and transcription is off anyway) |
+| Access | Your machine only | **Public URL with no login.** Anyone with the link can use the app and spend your Claude credits. Turn on Vercel Deployment Protection or keep the URL private |
 
 ## Safety and privacy
 
@@ -154,10 +173,12 @@ talk2clinic/
 │   │   ├── models.py      Database tables
 │   │   └── seed.py        Fictional demo data and transcripts
 │   ├── tests/             Automated tests + manual live-check scripts
-│   └── requirements.txt
+│   ├── requirements.txt         Core dependencies (installed by Vercel)
+│   └── requirements-local.txt   Core + offline speech-to-text (local installs)
 ├── frontend/src/          React app (pages/, components/)
 ├── docs/screenshots/
 ├── start-talk2clinic.ps1  One-command launcher (Windows)
+├── vercel.json            Vercel services config (frontend + backend)
 ├── PROJECT_DOCUMENTATION.md
 └── DEMO_SCRIPT.md
 ```

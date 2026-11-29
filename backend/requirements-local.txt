@@ -1,0 +1,6 @@
+# Local install: core + offline speech-to-text (English + Kiswahili). Needs Python <= 3.14.
+# Not used on Vercel: the libraries and the ~480 MB model are too large for serverless functions.
+-r requirements.txt
+faster-whisper; python_version < "3.15"
+# av is pinned: PyAV 17+ breaks faster-whisper 1.2.x (removed 'metadata_errors' argument).
+av<17; python_version < "3.15"
